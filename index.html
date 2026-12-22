@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>독서기록</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="독서기록">
+<meta name="theme-color" content="#c62828">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<script src="local.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<style>
+  :root { --red:#c62828; --gray:#ececec; --line:#d6d6d6; --text:#222; --muted:#888; --blue:#1e40ff; --ok:#2e7d32; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:var(--text); background:#fff; padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  input, select, textarea { font:inherit; }
+  .hidden { display:none !important; }
+
+  header { position:sticky; top:0; z-index:5; background:var(--red); color:#fff; display:flex; align-items:center; justify-content:space-between; height:44px; padding:0 6px; padding-top:env(safe-area-inset-top); }
+  header .date { font-size:18px; font-weight:700; position:relative; }
+  header .date input { position:absolute; inset:0; opacity:0; }
+  header button { color:#fff; font-size:20px; width:40px; height:40px; }
+  header .title { font-size:17px; font-weight:700; }
+
+  /* 포트폴리오 칸: 한 화면에 많이 보이도록 작고 촘촘하게(2026-12-22) */
+  .sec-head { display:flex; align-items:center; background:var(--gray); border-top:1px solid var(--line); height:36px; }
+  .sec-head h2 { flex:1; margin:0; padding-left:12px; font-size:15px; font-weight:800; white-space:nowrap; }
+  .sec-head h2 small { font-weight:400; font-size:13px; }
+  .sec-head button { width:40px; height:36px; font-size:18px; }
+  .sec-head .head-sum { font-size:13px; color:#555; padding-right:4px; white-space:nowrap; }
+  .sec-head .head-sum b { color:var(--red); }
+  .time-row { display:flex; align-items:center; border-bottom:1px solid var(--line); height:34px; }
+  .time-row .hm { display:flex; align-items:center; gap:2px; padding:0 6px; flex:0 0 auto; font-size:13px; }
+  .time-row input { width:32px; height:26px; text-align:center; color:var(--red); font-size:15px; border:1px solid #bbb; border-radius:2px; padding:0; }
+  .time-row input[readonly] { color:#555; background:#f7f7f7; }
+  .time-row .quick { display:flex; flex:1; height:100%; border-left:1px solid var(--line); }
+  .time-row .quick button { flex:1; border-right:1px solid var(--line); font-size:13px; color:#555; min-width:0; }
+  .time-row .quick button:last-child { background:#e2e2e2; border-right:0; }
+  .time-row .sum-note { flex:1; font-size:12px; color:var(--muted); padding-left:8px; }
+  .items { padding:4px 12px 6px; }
+  .items .empty { color:#c4c4c4; font-size:13px; padding:3px 0; }
+  .item { padding:3px 0; font-size:14.5px; line-height:1.3; display:flex; gap:5px; align-items:baseline; flex-wrap:wrap; }
+  .item + .item { border-top:1px dashed #eee; }
+  .item .stage { color:#444; font-size:13px; }
+  .item .stage.none { color:var(--red); font-size:11px; border:1px solid var(--red); padding:0 3px; border-radius:3px; }
+  .item .meta { color:var(--muted); font-size:12px; }
+  .item .score { border:1px solid #999; color:#666; font-size:11px; padding:0 4px; }
+  .item.tap { cursor:pointer; }
+  .item:not(.jam) { position:relative; padding-right:26px; }
+  .item .rm { position:absolute; right:-4px; top:0; border:0; background:none; font-size:14px; padding:2px 6px; opacity:.5; cursor:pointer; }
+  .item.jam { color:#555; }
+  .item .jam-tag { font-size:10px; color:#fff; background:#9a7b4f; padding:0 4px; border-radius:3px; align-self:center; }
+  .item.tap .meta::after { content:" ＋시간"; color:var(--blue); }
+  .text-line { padding:2px 0; font-size:14.5px; }
+
+  nav { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#111; display:flex; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; color:#aaa; height:60px; font-size:14px; }
+  nav button b { display:block; font-size:20px; font-weight:400; }
+  nav button.on { color:#3ee0c7; }
+
+  .page { padding:12px 16px 24px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .card h3 { margin:0 0 10px; font-size:18px; }
+  .bar { height:10px; background:#eee; border-radius:5px; overflow:hidden; margin:4px 0 10px; }
+  .bar i { display:block; height:100%; background:var(--red); }
+  .prog-line { display:flex; justify-content:space-between; font-size:15px; }
+  .prog-total { display:flex; justify-content:space-between; font-size:16px; border-top:1px solid #ddd; margin-top:10px; padding-top:8px; color:var(--red); }
+  .warn { background:#fff5e0; border-left:4px solid #f0a020; padding:8px 10px; font-size:14px; margin:6px 0; border-radius:4px; }
+  .goal-total { display:flex; gap:8px; align-items:center; background:#fff4f4; border-radius:8px; padding:8px; }
+  .goal-total b { color:var(--red); white-space:nowrap; }
+  .goal-total input { flex:1; min-width:0; height:38px; border:1px solid #bbb; border-radius:6px; padding:0 8px; }
+  .bar.total { height:12px; }
+  .goal-row { display:flex; gap:6px; align-items:center; margin-bottom:8px; }
+  .goal-row input { height:38px; border:1px solid #bbb; border-radius:6px; padding:0 8px; }
+  .goal-row .st { width:80px; text-transform:uppercase; }
+  .goal-row .gv { flex:1; min-width:0; }
+  .btn { display:inline-block; height:44px; padding:0 16px; border-radius:8px; background:#eee; font-size:16px; }
+  .btn.primary { background:var(--red); color:#fff; font-weight:700; }
+  .btn.wide { width:100%; }
+  .btn:disabled { opacity:.5; }
+
+  .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:20; display:flex; align-items:flex-end; }
+  .sheet { background:#fff; width:100%; max-height:92vh; overflow:auto; border-radius:14px 14px 0 0; padding:16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin:0 0 12px; font-size:19px; display:flex; justify-content:space-between; align-items:center; }
+  .sheet h3 button { font-size:24px; color:#888; }
+  .row { display:flex; gap:8px; margin-bottom:10px; }
+  .row input { flex:1; min-width:0; height:44px; border:1px solid #bbb; border-radius:8px; padding:0 10px; font-size:16px; }
+  .seg { display:flex; border:1px solid var(--red); border-radius:8px; overflow:hidden; margin-bottom:12px; }
+  .seg button { flex:1; height:38px; color:var(--red); }
+  .seg button.on { background:var(--red); color:#fff; }
+  .cam { display:block; width:100%; height:54px; border-radius:10px; background:var(--red); color:#fff; font-size:17px; font-weight:700; margin-bottom:12px; text-align:center; line-height:54px; }
+  .fields label { display:block; font-size:13px; color:var(--muted); margin-top:8px; }
+  .fields input { width:100%; height:42px; border:1px solid #bbb; border-radius:8px; padding:0 10px; font-size:16px; }
+  .fields .two { display:flex; gap:8px; }
+  .fields .two > div { flex:1; min-width:0; }
+  .src { font-size:11px; color:#aaa; }
+  .stars { display:flex; gap:6px; margin-top:4px; }
+  .stars button { flex:1; height:40px; border:1px solid #bbb; border-radius:8px; }
+  .stars button.on { background:var(--red); color:#fff; border-color:var(--red); }
+  .cand { display:block; width:100%; text-align:left; padding:10px; border:1px solid var(--blue); color:var(--blue); border-radius:8px; margin:6px 0; font-size:15px; }
+  .list-pick { max-height:38vh; overflow:auto; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
+  .list-pick button { display:block; width:100%; text-align:left; padding:10px 12px; border-bottom:1px solid #f0f0f0; font-size:15px; }
+  .list-pick button.on { background:#ffeaea; }
+  .list-pick.sugg { max-height:42vh; margin-top:-4px; }
+  .list-pick small, .cam small { font-weight:400; opacity:.75; font-size:13px; }
+  .sheet .time-row { border:1px solid var(--line); border-radius:8px; margin:12px 0; overflow:hidden; }
+  textarea { width:100%; min-height:140px; border:1px solid #bbb; border-radius:8px; padding:10px; font-size:16px; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(76px + env(safe-area-inset-bottom)); background:#222; color:#fff; padding:12px 14px; border-radius:10px; z-index:30; font-size:15px; line-height:1.4; }
+  .toast.err { background:var(--red); }
+  /* 달력 */
+  #cal { padding:8px 10px 6px; padding-top:calc(8px + env(safe-area-inset-top)); }
+  #hdr-day { padding-top:0; } /* 달력 아래에 있어 노치 여백이 필요 없음. 아래로 내리면 맨 위에 붙어 있음 */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; padding:2px 4px 6px; }
+  .cal-head b { font-size:17px; }
+  .cal-head button { width:40px; height:36px; font-size:20px; color:#666; }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-grid .wd { text-align:center; font-size:12px; color:#999; padding:2px 0 4px; }
+  .cal-grid .wd.sun, .cal-day.sun .n { color:#d33; }
+  .cal-grid .wd.sat, .cal-day.sat .n { color:#36c; }
+  .cal-day { height:38px; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:2px; }
+  .cal-day .n { font-size:14px; width:24px; height:24px; line-height:24px; text-align:center; border-radius:12px; }
+  .cal-day.today .n { font-weight:800; text-decoration:underline; }
+  .cal-day.sel .n { background:var(--red); color:#fff !important; }
+  .cal-day .dots { display:flex; gap:2px; height:6px; margin-top:2px; }
+  .dot { width:5px; height:5px; border-radius:3px; display:inline-block; }
+  .d-listen { background:#3b82f6; } .d-focus { background:#8b5cf6; } .d-en { background:#16a34a; } .d-ko { background:#f59e0b; } .d-mom { background:#9ca3af; }
+  .cal-legend { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; font-size:11px; color:#888; padding-top:6px; }
+  .cal-legend span { display:inline-flex; align-items:center; gap:3px; }
+  /* 월별 표 */
+  .seg.small button { height:32px; font-size:14px; }
+  .tbl-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -4px; }
+  table.mon { border-collapse:collapse; font-size:13px; min-width:100%; }
+  table.mon th, table.mon td { border-bottom:1px solid #eee; padding:6px 6px; text-align:right; white-space:nowrap; }
+  table.mon th:first-child, table.mon td:first-child { text-align:left; position:sticky; left:0; background:#fff; }
+  table.mon thead th { color:#666; font-weight:600; border-bottom:1px solid #ccc; }
+  table.mon td.zero { color:#ccc; }
+  table.mon tr.total td { font-weight:700; border-top:1px solid #ccc; }
+  .item.pending { opacity:.55; }
+  .item .saving { font-size:10px; color:#fff; background:#888; padding:0 4px; border-radius:3px; align-self:center; }
+  #saving { position:fixed; top:calc(32px + env(safe-area-inset-top)); right:8px; z-index:25; background:var(--blue); color:#fff; font-size:12px; padding:4px 9px; border-radius:12px; pointer-events:none; }
+  #sync { position:fixed; top:calc(6px + env(safe-area-inset-top)); right:8px; z-index:25; background:rgba(0,0,0,.65); color:#fff; font-size:12px; padding:4px 9px; border-radius:12px; pointer-events:none; }
+  .cal-head .refresh { width:32px; font-size:17px; color:#999; }
+  .busy { position:fixed; inset:0; background:rgba(255,255,255,.6); z-index:40; display:flex; align-items:center; justify-content:center; font-size:16px; }
+</style>
+</head>
+<body>
+
+<header id="hdr-plain" class="hidden"><span></span><span class="title" id="plain-title"></span><span></span></header>
+
+<!-- 위에서부터: 달력 → 날짜 띠 → 그날 포트폴리오 -->
+<main id="view-day">
+  <div id="cal"></div>
+  <header id="hdr-day">
+    <button id="prev" aria-label="전날">‹</button>
+    <div class="date"><span id="date-label"></span><input type="date" id="date-input"></div>
+    <button id="next" aria-label="다음날">›</button>
+  </header>
+  <div id="day-sections"></div>
+</main>
+<main id="view-progress" class="page hidden"></main>
+<main id="view-goals" class="page hidden"></main>
+
+<nav>
+  <button data-view="day" class="on"><b>✎</b>포트폴리오</button>
+  <button data-view="progress"><b>▤</b>달성률</button>
+  <button data-view="goals"><b>◎</b>목표</button>
+</nav>
+
+<div id="sheet-root"></div>
+
+<script>
+/* ───────── 기본 ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const pad = n => ('0' + n).slice(-2);
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const WEEK = ['일','월','화','수','목','금','토'];
+const fmtMin = min => Math.floor(min / 60) + '시간 ' + (min % 60) + '분';
+
+const NOT_CONNECTED = '구글 시트에 연결되지 않았어요. 이 파일을 그냥 열면 데이터가 없어서 포트폴리오가 안 보여요. 설치안내.md대로 Apps Script에 설치한 뒤 웹앱 주소로 열어 주세요.';
+function call(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    if (typeof google === 'undefined' || !google.script) {
+      return reject(new Error(NOT_CONNECTED));
+    }
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+  });
+}
+let toastTimer;
+function toast(msg, isErr) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), isErr ? 6000 : 3500);
+  t.onclick = () => t.remove();
+}
+function busy(on, msg) {
+  let b = $('.busy');
+  if (on && !b) { b = document.createElement('div'); b.className = 'busy'; document.body.appendChild(b); }
+  if (b) { if (on) b.textContent = msg || '처리 중…'; else b.remove(); }
+}
+async function run(fn, args, msg) {
+  busy(true, msg);
+  try { return await call(fn, ...(args || [])); }
+  catch (e) { toast((e && e.message) || String(e), true); throw e; }
+  finally { busy(false); }
+}
+
+/* ───────── 휴대폰 저장(localStorage) ─────────
+ * 한 번 받은 화면 데이터를 저장해 두었다가 다음에 바로 보여 주고, 뒤에서 최신 내용을 받아 바꿉니다.
+ * 이 앱 안에서만 쓰입니다. 저장이 안 되는 환경이면 그냥 서버에서 받아 씁니다. */
+const LS = 'rlog1:';
+function lsGet(k) {
+  try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+function lsSet(k, v) {
+  const s = JSON.stringify(v);
+  try { localStorage.setItem(LS + k, s); }
+  catch (e) { // 공간이 모자라면 날짜별 저장본을 비우고 한 번 더
+    try { lsClear('day:'); localStorage.setItem(LS + k, s); } catch (_) {}
+  }
+}
+function lsClear(prefix) {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(LS + (prefix || ''))).forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let syncCount = 0;
+function syncing(n) {
+  syncCount = Math.max(0, syncCount + n);
+  let el = $('#sync');
+  if (!el) { el = document.createElement('div'); el.id = 'sync'; el.textContent = '최신 내용 확인 중…'; document.body.appendChild(el); }
+  el.classList.toggle('hidden', syncCount === 0);
+}
+
+/* ───────── 먼저 화면에 반영하고 뒤에서 저장(2026-12-22, 웹앱 버전 10) ─────────
+ * 저장/삭제를 누르면 화면을 바로 고치고, 서버 일은 줄을 세워 하나씩 처리합니다.
+ * 서버가 끝나면 서버의 최신 내용으로 다시 그리고, 실패하면 알린 뒤 그날을 다시 불러옵니다. */
+let saveQueue = Promise.resolve();
+const pendingByDate = {};
+const pendingTotal = () => Object.values(pendingByDate).reduce((a, b) => a + b, 0);
+const stageLabel = v => { // 서버 bracketStage_와 같은 규칙
+  const s = String(v || '').replace(/\s/g, '').toUpperCase();
+  return !s ? '' : /^\[.*\]$/.test(s) ? s : '[' + s + ']';
+};
+const normT = s =>String(s || '').toLowerCase().replace(/[\s.,:;!?'"()\-]/g, '');
+function savingBadge() {
+  const n = pendingTotal();
+  let el = $('#saving');
+  if (!el) { el = document.createElement('div'); el.id = 'saving'; document.body.appendChild(el); }
+  el.textContent = '저장 중 ' + n + '건…';
+  el.classList.toggle('hidden', n === 0);
+}
+window.addEventListener('beforeunload', e => { if (pendingTotal()) { e.preventDefault(); e.returnValue = ''; } });
+function dayOf(date) { return date === state.date && state.day ? state.day : lsGet('day:' + date); }
+/** 그날 화면 데이터를 복사해서 고친 뒤 바로 그립니다(달력 점 포함). */
+function editLocal(date, change) {
+  const day = dayOf(date);
+  if (!day) return false;
+  const copy = JSON.parse(JSON.stringify(day));
+  change(copy);
+  applyDay(copy);
+  return true;
+}
+function addLocal(date, cat, rec, timed) {
+  return editLocal(date, d => {
+    const list = (d.records[cat] = d.records[cat] || []);
+    const hit = timed && list.find(r => normT(r.title) === normT(rec.title));
+    if (hit) {
+      const t = (hit.h || 0) * 60 + (hit.m || 0) + (rec.h || 0) * 60 + (rec.m || 0);
+      hit.h = Math.floor(t / 60); hit.m = t % 60; hit.pending = true;
+    } else list.push(Object.assign({ pending: true }, rec));
+  });
+}
+/** 서버 일을 줄 세워 뒤에서 처리합니다. opts.quiet: 끝나도 화면을 다시 그리지 않음(입력 중인 칸 보호) */
+function queueSave(fn, args, date, opts) {
+  pendingByDate[date] = (pendingByDate[date] || 0) + 1;
+  savingBadge();
+  const job = saveQueue.then(() => call(fn, ...args));
+  saveQueue = job.then(() => {}, () => {});
+  const done = () => { if (!--pendingByDate[date]) delete pendingByDate[date]; savingBadge(); };
+  return job.then(res => {
+    done();
+    const day = res && (res.day || (res.records ? res : null));
+    if (day && !pendingByDate[date]) {
+      if (opts && opts.quiet) { lsSet('day:' + day.date, day); if (day.date === state.date) state.day = day; }
+      else applyDay(day);
+    }
+    return res;
+  }, e => {
+    done();
+    toast('저장하지 못했어요: ' + ((e && e.message) || String(e)), true);
+    if (!pendingByDate[date]) { lsClear('day:' + date); if (date === state.date) loadDay(); }
+    throw e;
+  });
+}
+
+/* ───────── 상태 ───────── */
+const state = { date: ymd(new Date()), day: null, listenTitles: null, ym: null, month: null, monthlyMode: 'month' };
+
+// 화면 항목 → 서버 항목
+const SECTIONS = [
+  { name: '흘려듣기', head: '영어 > <b>흘려듣기</b>', cats: ['listen'], kind: 'listen', jam: 'listen' },
+  { name: '집중듣기', head: '영어 > <b>집중듣기</b>', cats: ['focus'], kind: 'timedBook', jam: 'focus' },
+  { name: '영어책', head: '영어 > <b>영어책읽기</b>', cats: ['en_self'], kind: 'book', jam: 'en' },
+  { name: '한글책', head: '<b>한글책읽기</b>', cats: ['ko_self'], kind: 'book', jam: 'ko' },
+  { name: '책읽맘', head: '<b>책읽맘</b> <small>(엄마가 읽어준 책)</small>', cats: ['ko_mom', 'en_mom'], kind: 'book' },
+  { name: '수학', head: '<b>수학</b>', cats: [], kind: 'text' },
+  { name: '기타', head: '<b>기타</b>', cats: [], kind: 'text' },
+];
+const QUICK = [['5m', 5], ['15m', 15], ['30m', 30], ['1h', 60]];
+
+/* ───────── 날짜 화면 ───────── */
+function setDate(d) {
+  state.date = d;
+  const dt = new Date(d + 'T00:00:00');
+  $('#date-label').textContent = (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + WEEK[dt.getDay()] + ')';
+  $('#date-input').value = d;
+  const newMonth = d.slice(0, 7) !== state.ym;
+  if (newMonth) { state.ym = d.slice(0, 7); state.month = lsGet('month:' + state.ym); }
+  renderCal();
+  loadDay(newMonth); // 달이 바뀌면 그날과 달력을 한 번에 받아 옵니다
+}
+
+/* ───────── 달력 ───────── */
+function gotMonth(m) {
+  if (!m) return;
+  lsSet('month:' + m.ym, m);
+  if (m.ym === state.ym && !same(m, state.month)) { state.month = m; renderCal(); }
+}
+async function loadMonth() {
+  const want = state.ym;
+  if (!state.month) state.month = lsGet('month:' + want);
+  renderCal();
+  syncing(1);
+  try { gotMonth(await call('getMonthDays', want)); }
+  catch (e) { toast((e && e.message) || String(e), true); }
+  finally { syncing(-1); }
+}
+async function refreshAll() {
+  try { await run('refreshJamsune', [], '데이터DB와 우리집책장을 다시 읽는 중…'); } catch (e) { return; }
+  lsClear();
+  state.month = null;
+  setBookTitles(null);
+  call('getBookTitles').then(d => { setBookTitles(d); lsSet('titles', d); }, () => {});
+  loadMonth();
+  loadDay();
+  toast('최신 내용으로 다시 불러왔어요.');
+}
+function shiftMonth(n) {
+  const [y, m] = state.ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  state.ym = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  state.month = null;
+  loadMonth();
+}
+function renderCal() {
+  const [y, m] = state.ym.split('-').map(Number);
+  const first = new Date(y, m - 1, 1).getDay();
+  const last = new Date(y, m, 0).getDate();
+  const today = ymd(new Date());
+  const days = (state.month && state.month.days) || {};
+  let cells = WEEK.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('');
+  for (let i = 0; i < first; i++) cells += '<div></div>';
+  for (let d = 1; d <= last; d++) {
+    const key = state.ym + '-' + pad(d);
+    const wd = (first + d - 1) % 7;
+    const x = days[key];
+    const dots = x ? ['listen', 'focus', 'en', 'ko', 'mom'].filter(k => x[k]).map(k => `<i class="dot d-${k}"></i>`).join('') : '';
+    cells += `<button class="cal-day ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''} ${key === today ? 'today' : ''} ${key === state.date ? 'sel' : ''}" data-day="${key}">
+      <span class="n">${d}</span><span class="dots">${dots}</span></button>`;
+  }
+  $('#cal').innerHTML = `
+    <div class="cal-head"><button data-mon="-1" aria-label="이전 달">‹</button><b>${y}년 ${m}월${state.month ? '' : ' …'}<button class="refresh" data-refresh aria-label="새로고침">↻</button></b><button data-mon="1" aria-label="다음 달">›</button></div>
+    <div class="cal-grid">${cells}</div>
+    <div class="cal-legend"><span><i class="dot d-listen"></i>흘려듣기</span><span><i class="dot d-focus"></i>집중듣기</span><span><i class="dot d-en"></i>영어책</span><span><i class="dot d-ko"></i>한글책</span><span><i class="dot d-mom"></i>책읽맘</span></div>`;
+}
+$('#cal').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.mon) return shiftMonth(Number(b.dataset.mon));
+  if ('refresh' in b.dataset) return refreshAll();
+  if (b.dataset.day) {
+    setDate(b.dataset.day); // 포트폴리오는 달력 바로 아래에 열립니다
+  }
+});
+/** 저장 뒤: 그날 화면과 달력 점을 새로 그립니다. */
+function applyDay(day) {
+  if (!day) return;
+  lsSet('day:' + day.date, day);
+  if (day.date === state.date) { state.day = day; renderDay(); }
+  // 달력 점은 서버에 다시 묻지 않고 그날 내용으로 바로 고칩니다(속도 개선, 2026-12-22)
+  const ym = day.date.slice(0, 7);
+  const m = state.month && state.month.ym === ym ? state.month : lsGet('month:' + ym);
+  if (!m) return;
+  const dots = dayDots(day);
+  if (dots) m.days[day.date] = dots; else delete m.days[day.date];
+  lsSet('month:' + ym, m);
+  if (m === state.month) renderCal();
+}
+/** 서버 getMonthDays와 같은 규칙으로 하루치 점 정보를 만듭니다. 기록이 없으면 null */
+function dayDots(day) {
+  const x = { listen: 0, focus: 0, en: 0, ko: 0, mom: 0 };
+  const min = r => (r.h || 0) * 60 + (r.m || 0);
+  const rec = day.records || {}, jam = day.jamsune || {};
+  (rec.listen || []).forEach(r => (x.listen += min(r) || 1));
+  (rec.focus || []).forEach(r => (x.focus += min(r) || 1));
+  (rec.en_self || []).forEach(r => (x.en += Number(r.pages) || 1));
+  (rec.ko_self || []).forEach(r => (x.ko += Number(r.pages) || 1));
+  (rec.ko_mom || []).concat(rec.en_mom || []).forEach(() => (x.mom += 1));
+  (jam.en || []).forEach(r => (x.en += Number(r.pages) || 1));
+  (jam.ko || []).forEach(r => (x.ko += Number(r.pages) || 1));
+  (jam.listen || []).forEach(r => (x.listen += min(r) || 1));
+  (jam.focus || []).forEach(r => (x.focus += min(r) || 1));
+  return Object.values(x).some(Boolean) ? x : null;
+}
+$('#prev').onclick = () => { const d = new Date(state.date + 'T00:00:00'); d.setDate(d.getDate() - 1); setDate(ymd(d)); };
+$('#next').onclick = () => { const d = new Date(state.date + 'T00:00:00'); d.setDate(d.getDate() + 1); setDate(ymd(d)); };
+$('#date-input').onchange = e => e.target.value && setDate(e.target.value);
+
+/** 휴대폰 저장본을 먼저 그리고, 서버에서 최신 내용을 받아 다르면 다시 그립니다. withMonth: 달력도 같이 받기 */
+async function loadDay(withMonth) {
+  const want = state.date;
+  const cached = lsGet('day:' + want);
+  if (cached) { state.day = cached; renderDay(); }
+  else {
+    state.day = null;
+    $('#day-sections').innerHTML = '<div class="empty" style="padding:24px 16px;color:#999">불러오는 중…</div>';
+  }
+  syncing(1);
+  try {
+    const r = withMonth ? await call('getDayAndMonth', want) : { day: await call('getDay', want) };
+    gotMonth(r.month);
+    if (pendingByDate[want]) return; // 뒤에서 저장 중인 날은 저장이 끝난 뒤의 내용으로 그립니다
+    lsSet('day:' + want, r.day);
+    if (want === state.date && !same(r.day, state.day)) { state.day = r.day; renderDay(); }
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    if (want === state.date && !state.day) $('#day-sections').innerHTML = `<div class="warn" style="margin:14px 16px">${esc(msg)}</div>`;
+    else toast(msg, true);
+  } finally { syncing(-1); }
+}
+
+function timeRowHtml(id, h, m, opts) {
+  const ro = opts && opts.readonly;
+  const hv = h === '' || h == null ? '' : h, mv = m === '' || m == null ? '' : m;
+  return `<div class="time-row" data-time="${esc(id)}">
+    <div class="hm"><input inputmode="numeric" class="th" value="${esc(hv)}" ${ro ? 'readonly' : ''}>h
+    <input inputmode="numeric" class="tm" value="${esc(mv)}" ${ro ? 'readonly' : ''}>m</div>
+    ${ro ? `<div class="sum-note">${esc(opts.note || '')}</div>` :
+      `<div class="quick">${QUICK.map(q => `<button data-add="${q[1]}">${q[0]}</button>`).join('')}<button data-none>안함</button><button data-clear>정정</button></div>`}
+  </div>`;
+}
+
+function renderDay() {
+  const d = state.day;
+  const html = SECTIONS.map(sec => {
+    let items = [];
+    sec.cats.forEach(c => (d.records[c] || []).forEach(r => items.push(Object.assign({ cat: c }, r))));
+    const jam = (sec.jam && d.jamsune && d.jamsune[sec.jam]) || [];
+    let time = '', headSum = '';
+    if (sec.kind === 'listen' || sec.kind === 'timedBook') {
+      // 듣기는 제목별 시간의 합계라 고칠 칸이 없습니다. 한 줄을 아끼려고 제목 줄에 합계만 보여 줍니다.
+      const sum = list => list.reduce((s, r) => s + (r.h || 0) * 60 + (r.m || 0), 0);
+      const tot = sum(items) + sum(jam);
+      headSum = `<span class="head-sum" title="${jam.length ? '잠수네 기록 포함 합계' : '제목별 시간 합계'}">합계 <b>${Math.floor(tot / 60)}h ${tot % 60}m</b></span>`;
+    } else {
+      const t = d.times[sec.name];
+      time = timeRowHtml(sec.name, t ? t.h : '', t ? t.m : '');
+    }
+    let body;
+    if (sec.kind === 'text') {
+      const lines = d.texts[sec.name] || [];
+      body = lines.length ? lines.map(l => `<div class="text-line">${esc(l)}</div>`).join('')
+        : `<div class="empty">&lt;${esc(sec.name)}&gt; 내용을 입력해 주세요.</div>`;
+    } else {
+      const tap = sec.kind !== 'book';
+      body = items.length ? items.map(r => {
+        const meta = [];
+        if (r.pages) meta.push(r.pages + '쪽');
+        if (r.h || r.m) meta.push((r.h ? r.h + 'h ' : '') + r.m + 'm');
+        if (r.count) meta.push(r.count + '회');
+        if (r.cat === 'ko_mom') meta.push('한글');
+        if (r.cat === 'en_mom') meta.push('영어');
+        // 저장 중인 줄은 아직 시트의 줄 번호를 몰라서 🗑 대신 "저장 중"을 보여 줍니다
+        return `<div class="item ${tap && !r.pending ? 'tap' : ''} ${r.pending ? 'pending' : ''}" data-cat="${r.cat}" data-title="${esc(r.title)}">
+          <span class="stage ${r.stage ? '' : 'none'}">${r.stage ? esc(r.stage) : '단계 없음'}</span>
+          <span>${esc(r.title)}</span>
+          ${r.rating ? `<span class="score">${esc(r.rating)}점</span>` : ''}
+          <span class="meta">${esc(meta.join(' · '))}</span>
+          ${r.pending ? '<span class="saving">저장 중</span>' : `<button class="rm" data-rm="${r.row}" aria-label="삭제">🗑</button>`}</div>`;
+      }).join('') : '';
+      // 잠수네db 기록(보기만 합니다. 시트에서 고칩니다)
+      body += jam.map(r => {
+        const meta = [];
+        if (r.pages) meta.push(r.pages + '쪽');
+        if (r.h || r.m) meta.push((r.h ? r.h + 'h ' : '') + r.m + 'm');
+        if (r.count) meta.push(r.count + '회');
+        if (r.rating) meta.push(r.rating);
+        return `<div class="item jam">
+          <span class="jam-tag">잠수네</span>
+          <span class="stage ${r.stage ? '' : 'none'}">${r.stage ? esc(r.stage) : '단계 없음'}</span>
+          <span>${esc(r.title)}</span>
+          <span class="meta">${esc(meta.join(' · '))}</span></div>`;
+      }).join('');
+      if (!body) body = `<div class="empty">&lt;${esc(sec.name)}&gt; 내용을 입력해 주세요.</div>`;
+    }
+    const buttons = sec.kind === 'text'
+      ? `<button data-edit="${sec.name}" aria-label="내용 쓰기">✏️</button>`
+      : sec.kind === 'listen'
+        ? `<button data-search="${sec.name}" aria-label="찾기">🔍</button>`
+        : `<button data-cam="${sec.name}" aria-label="사진 찍기">📷</button><button data-search="${sec.name}" aria-label="찾기">🔍</button>`;
+    return `<section><div class="sec-head"><h2>${sec.head}</h2>${headSum}${buttons}</div>${time}<div class="items">${body}</div></section>`;
+  }).join('');
+  $('#day-sections').innerHTML = html;
+}
+
+/* 항목 시간(영어책, 한글책, 책읽맘, 수학, 기타) */
+const timeTimers = {};
+function bindTimeRow(root, onChange) {
+  root.addEventListener('click', e => {
+    const row = e.target.closest('.time-row');
+    if (!row || row.querySelector('input[readonly]')) return;
+    const h = row.querySelector('.th'), m = row.querySelector('.tm');
+    if (e.target.dataset.add) {
+      const tot = (Number(h.value) || 0) * 60 + (Number(m.value) || 0) + Number(e.target.dataset.add);
+      h.value = Math.floor(tot / 60); m.value = tot % 60;
+    } else if ('none' in e.target.dataset) { h.value = 0; m.value = 0; }
+    else if ('clear' in e.target.dataset) { h.value = ''; m.value = ''; }
+    else return;
+    onChange(row);
+  });
+  root.addEventListener('change', e => {
+    const row = e.target.closest('.time-row');
+    if (row && e.target.matches('input')) onChange(row);
+  });
+}
+bindTimeRow($('#view-day'), row => {
+  const sec = row.dataset.time;
+  const h = row.querySelector('.th').value.trim(), m = row.querySelector('.tm').value.trim();
+  const date = state.date;
+  clearTimeout(timeTimers[sec]);
+  timeTimers[sec] = setTimeout(() => {
+    // 화면에는 이미 적혀 있으니 저장본만 고치고, 서버 일은 줄 세워 뒤에서 합니다
+    const day = dayOf(date);
+    if (day) {
+      day.times = day.times || {};
+      if (h === '' && m === '') delete day.times[sec];
+      else { const t = (Number(h) || 0) * 60 + (Number(m) || 0); day.times[sec] = { h: Math.floor(t / 60), m: t % 60 }; }
+      lsSet('day:' + date, day);
+    }
+    queueSave('saveSectionTime', [date, sec, h, m], date, { quiet: true })
+      .then(() => toast(sec + ' 시간을 저장했어요.'), () => {});
+  }, 900);
+});
+
+$('#view-day').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && b.dataset.cam) return startCamera(b.dataset.cam);
+  if (b && b.dataset.search) return b.dataset.search === '흘려듣기' ? openListen() : openBook(b.dataset.search);
+  if (b && b.dataset.edit) return openText(b.dataset.edit);
+  if (b && b.dataset.rm) { const x = b.closest('.item'); return openDelete(x.dataset.cat, x.dataset.title, Number(b.dataset.rm)); }
+  const it = e.target.closest('.item.tap');
+  if (it) openAddTime(it.dataset.cat, it.dataset.title);
+});
+
+/* ───────── 사진 (바코드 → 없으면 표지 글자) ───────── */
+function startCamera(secName) {
+  // 책 추가 창을 열고 그 안의 사진 버튼을 바로 누릅니다(누른 동작 안에서 해야 아이폰이 카메라를 엽니다).
+  openBook(secName);
+  const input = $('#photo-in-sheet');
+  if (input) input.click();
+}
+
+/* ───────── 제목 자동 찾기 ─────────
+ * 우리집책장, 잠수네db, 셀프 기록의 제목 목록(서버 getBookTitles)을 휴대폰에 저장해 두고,
+ * 띄어쓰기, 대소문자, 구두점을 무시하고 한글은 자모로 나눠 비교해서 오타가 조금 있어도 찾습니다. */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+const nkey = s => String(s || '').normalize('NFC').toLowerCase().replace(/따듯/g, '따뜻').replace(/[^\p{L}\p{N}]/gu, '');
+function jamo(s) {
+  let o = '';
+  for (const ch of s) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if (c >= 0 && c < 11172) o += CHO[Math.floor(c / 588)] + JUNG[Math.floor((c % 588) / 28)] + (c % 28 ? JONG[c % 28] : '');
+    else o += ch;
+  }
+  return o;
+}
+function grams(s) {
+  const g = new Map();
+  if (s.length < 2) { if (s) g.set(s, 1); return g; }
+  for (let i = 0; i < s.length - 1; i++) { const k = s.substr(i, 2); g.set(k, (g.get(k) || 0) + 1); }
+  return g;
+}
+const gsize = g => { let n = 0; for (const v of g.values()) n += v; return n; };
+function overlap(a, b) { let n = 0; for (const [k, v] of a) { const w = b.get(k); if (w) n += Math.min(v, w); } return n; }
+
+let titleIndex = null;
+function setBookTitles(data) {
+  state.bookTitles = data;
+  titleIndex = null;
+}
+function getTitleIndex() {
+  if (titleIndex || !state.bookTitles) return titleIndex;
+  titleIndex = [];
+  ['ko', 'en'].forEach(lang => (state.bookTitles[lang] || []).forEach(([t, st, au]) => {
+    const k = nkey(t);
+    const g = grams(jamo(k));
+    // "Decode and Develop: The Caterpillar"처럼 시리즈가 붙은 제목은 콜론 뒤 제목도 따로 비교합니다(6장)
+    const tail = /[:：]/.test(t) ? nkey(t.split(/[:：]/).pop()) : '';
+    const g2 = tail ? grams(jamo(tail)) : null;
+    titleIndex.push({ t, st, au, lang, k, g, n: gsize(g), k2: tail, g2, n2: g2 ? gsize(g2) : 0 });
+  }));
+  return titleIndex;
+}
+async function ensureTitles() {
+  if (!state.bookTitles) {
+    try { const d = await call('getBookTitles'); setBookTitles(d); lsSet('titles', d); } catch (e) {}
+  }
+  return getTitleIndex() || [];
+}
+const langOfCat = c => (String(c).startsWith('ko') ? 'ko' : 'en');
+
+/** 입력한 제목과 비슷한 책 */
+function searchTitles(q, langs) {
+  const qk = nkey(q);
+  if (!qk) return [];
+  const qg = grams(jamo(qk)), qn = gsize(qg);
+  const out = [];
+  (getTitleIndex() || []).forEach(e => {
+    if (langs.indexOf(e.lang) < 0) return;
+    let s;
+    if (e.k.startsWith(qk)) s = 3;
+    else if (e.k.includes(qk)) s = 2.5;
+    else {
+      const ov = overlap(qg, e.g);
+      s = Math.max((2 * ov) / (qn + e.n), qn >= 3 ? (ov / qn) * 0.9 : 0);
+    }
+    if (s >= 0.5) out.push({ e, s });
+  });
+  return out.sort((a, b) => b.s - a.s || a.e.t.length - b.e.t.length).slice(0, 8).map(x => x.e);
+}
+
+/** 표지에서 읽은 글자와 비슷한 책 */
+function matchCoverText(text, langs, withScore) {
+  const raw = String(text || '').split(/\n+/);
+  const lines = raw.map(nkey).filter(l => l.length >= 2);
+  if (!lines.length) return [];
+  // 줄, 이웃한 두 줄, 그리고 줄 안의 낱말(4글자 이상)을 각각 비교합니다
+  const words = [];
+  raw.forEach(l => l.split(/\s+/).map(nkey).forEach(w => { if (w.length >= 4) words.push(w); }));
+  const parts = lines.concat(lines.slice(1).map((l, i) => lines[i] + l), words).map(l => { const g = grams(jamo(l)); return { k: l, g, n: gsize(g) }; });
+  const full = lines.join('');
+  const fullG = grams(jamo(full));
+  const out = [];
+  (getTitleIndex() || []).forEach(e => {
+    if (langs.indexOf(e.lang) < 0 || !e.n) return;
+    let s = 0;
+    const minLen = e.lang === 'ko' ? 3 : 5;
+    if (e.k.length >= minLen && full.includes(e.k)) s = 2 + e.k.length / 100;
+    else if (e.k2 && e.k2.length >= minLen && full.includes(e.k2)) s = 1.9 + e.k2.length / 100;
+    else {
+      parts.forEach(p => {
+        s = Math.max(s, (2 * overlap(p.g, e.g)) / (p.n + e.n));
+        if (e.g2) s = Math.max(s, (2 * overlap(p.g, e.g2)) / (p.n + e.n2) * 0.95);
+      });
+      if (e.n >= 7) s = Math.max(s, (overlap(e.g, fullG) / e.n) * 0.85);
+      if (e.n2 >= 7) s = Math.max(s, (overlap(e.g2, fullG) / e.n2) * 0.8);
+    }
+    // 표지에 작가 이름이 보이면 그 작가의 책을 조금 앞으로(예: Roderick Hunt)
+    const au = nkey(e.au);
+    if (s >= 0.4 && au.length >= 6 && full.includes(au)) s += 0.1;
+    if (s >= 0.45) out.push({ e, s });
+  });
+  out.sort((a, b) => b.s - a.s || b.e.t.length - a.e.t.length);
+  return withScore ? out.slice(0, 6) : out.slice(0, 6).map(x => x.e);
+}
+
+/* ───────── 표지 글자 읽기 (Tesseract.js, 휴대폰 안에서 처리) ───────── */
+const OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+let ocrScript = null;
+const ocrWorkers = {};
+function loadOcr() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!ocrScript) ocrScript = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = OCR_SRC;
+    s.onload = res;
+    s.onerror = () => { ocrScript = null; rej(new Error('글자 인식 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); };
+    document.head.appendChild(s);
+  });
+  return ocrScript;
+}
+let ocrProgress = null;
+async function ocrWorker(langs) {
+  const key = langs.join('+');
+  if (!ocrWorkers[key]) {
+    await loadOcr();
+    ocrWorkers[key] = Tesseract.createWorker(langs, 1, {
+      logger: m => { if (ocrProgress) ocrProgress(m); },
+    }).catch(e => { delete ocrWorkers[key]; throw e; });
+  }
+  return ocrWorkers[key];
+}
+/** 사진에서 글자를 읽습니다. 사진은 휴대폰 밖으로 보내지 않고, 읽은 글자만 씁니다. */
+async function readCover(file, langs, isDone) {
+  ocrProgress = m => {
+    if (m.status === 'recognizing text') return; // 몇 번째 읽기인지는 readCover가 보여 줍니다
+    if (/load|initializ/.test(m.status || '')) busy(true, '글자 인식 준비 중…(처음 한 번은 오래 걸려요)');
+  };
+  const { img, url } = await loadImage(file);
+  try {
+    const worker = await ocrWorker(langs);
+    // 표지 제목은 꾸민 색 글씨가 많아서 사진을 그대로 읽으면 잘 못 읽습니다(실제 ORT 표지로 확인, 2026-12-22).
+    // 그래서 색 글씨만, 진한 글씨만, 흰 글씨만 남긴 그림을 크기를 바꿔 가며 여러 번 읽고, 사진 전체도 읽어 합칩니다.
+    // 한 번 읽을 때마다 조각("Trampolife", "TramPolile" 등)이 다르게 나와서, 조각을 모두 모아 책 목록과 비교합니다.
+    // isDone(지금까지 읽은 글자)이 true면(책 제목이 통째로 보이면) 거기서 멈춥니다.
+    const C = OCR_KEEP.color, D = OCR_KEEP.dark, Wt = OCR_KEEP.white;
+    const passes = [
+      { top: 0.5, keep: C, w: 500, psm: '11' },
+      { top: 0.5, keep: C, w: 900, psm: '11' },
+      { top: 1, keep: null, w: 1600, psm: '3' },
+      { top: 0.5, keep: C, w: 700, psm: '6' },
+      { top: 0.5, keep: C, w: 1300, psm: '11' },
+      { top: 1, keep: C, w: 700, psm: '11' },
+      { top: 0.5, keep: D, w: 700, psm: '11' },
+      { top: 0.5, keep: D, w: 1100, psm: '11' },
+      { top: 0.5, keep: Wt, w: 700, psm: '11' },
+      { top: 1, keep: null, w: 900, psm: '11' },
+    ];
+    const texts = [], lines = [];
+    for (let i = 0; i < passes.length; i++) {
+      const p = passes[i];
+      busy(true, '표지 글자를 읽는 중… (' + (i + 1) + '/' + passes.length + ')');
+      const canvas = p.keep ? keepPixels(img, p.top, p.keep, p.w) : drawScaled(img, p.w, false);
+      await worker.setParameters({ tessedit_pageseg_mode: p.psm });
+      const d = (await worker.recognize(canvas)).data || {};
+      texts.push(d.text || '');
+      (d.lines || []).forEach(l => {
+        const t = String(l.text || '').trim();
+        const letters = nkey(t).length;
+        if (letters < 2 || (l.confidence != null && l.confidence < 30)) return;
+        if (letters / t.replace(/\s/g, '').length < 0.7) return; // 기호가 많은 줄(그림 무늬)은 뺍니다
+        const hp = l.bbox.y1 - l.bbox.y0;
+        lines.push({ t, pass: i, y: l.bbox.y0, hp, h: hp / canvas.width, conf: l.confidence == null ? 100 : l.confidence });
+      });
+      if (isDone && isDone(lines.map(l => l.t).join('\n'))) break;
+    }
+    await worker.setParameters({ tessedit_pageseg_mode: '3' });
+    // 책 찾기에는 깨끗한 줄만 씁니다(그림 무늬에서 나온 엉뚱한 글자가 많으면 아무 책이나 비슷해 보여서)
+    return { text: lines.map(l => l.t).join('\n'), raw: texts.join('\n'), best: biggestLines(lines.filter(l => l.conf >= 45)) };
+  } finally { URL.revokeObjectURL(url); ocrProgress = null; }
+}
+/** 남길 픽셀 고르기: 색 글씨(채도가 높은 색), 진한 글씨, 흰 글씨 */
+const OCR_KEEP = {
+  color: (r, g, b) => { const mx = Math.max(r, g, b); return mx - Math.min(r, g, b) > 110 && mx > 120; },
+  dark: (r, g, b) => Math.max(r, g, b) < 90,
+  white: (r, g, b) => Math.min(r, g, b) > 215,
+};
+/** 사진 위쪽(top 비율)만 잘라, 고른 픽셀은 검정, 나머지는 흰색으로 만든 그림 */
+function keepPixels(img, top, keep, maxW) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const s = Math.min(1, maxW / W);
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * s);
+  c.height = Math.round(H * top * s);
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, W, H * top, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  for (let k = 0; k < px.length; k += 4) {
+    const v = keep(px[k], px[k + 1], px[k + 2]) ? 0 : 255;
+    px[k] = px[k + 1] = px[k + 2] = v;
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+/** 가장 큰 글씨 줄과, 같은 그림에서 바로 위아래에 붙은 비슷한 크기 줄을 이어 제목 후보로 만듭니다(예: The / Trampoline). */
+function biggestLines(lines) {
+  if (!lines.length) return '';
+  // 글씨 크기 × 글자 수(12자까지)로 고릅니다. 크기만 보면 "The" 같은 짧은 줄이 뽑힙니다.
+  const score = l => l.h * Math.min(nkey(l.t).length, 12);
+  const top = lines.reduce((a, b) => (score(b) > score(a) ? b : a));
+  const same = lines.filter(l => l.pass === top.pass && l.h >= top.h * 0.5).sort((a, b) => a.y - b.y);
+  let i = same.indexOf(top), j = i;
+  const near = (a, b) => Math.abs(b.y - a.y) <= Math.max(a.hp, b.hp) * 2.2;
+  while (i > 0 && near(same[i - 1], same[i])) i--;
+  while (j < same.length - 1 && near(same[j], same[j + 1])) j++;
+  return same.slice(i, j + 1).map(l => l.t).join(' ');
+}
+
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => res({ img, url });
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+function drawScaled(img, maxSide, rotate) {
+  const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+  const c = document.createElement('canvas');
+  c.width = rotate ? h : w; c.height = rotate ? w : h;
+  const ctx = c.getContext('2d');
+  if (rotate) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+  ctx.drawImage(img, 0, 0, w, h);
+  return c;
+}
+/** 사진 속 ISBN 바코드 하나를 찾아 ISBN(글자)을 돌려줍니다. 없으면 null. */
+async function decodeIsbn(file) {
+  if (!window.ZXing) throw new Error('바코드 라이브러리를 불러오지 못했어요.');
+  const { img, url } = await loadImage(file);
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  const reader = new ZXing.MultiFormatReader();
+  reader.setHints(hints);
+  const tryCanvas = canvas => {
+    try {
+      const lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      const text = reader.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum))).getText();
+      if (/^97[89]\d{10}$/.test(text) && checkIsbn13(text)) return text;
+    } catch (e) { /* 이 그림에는 바코드가 없음 */ }
+    return null;
+  };
+  try {
+    for (const side of [1600, 1100, 800, 2200]) {
+      for (const rot of [false, true]) {
+        const hit = tryCanvas(drawScaled(img, side, rot));
+        if (hit) return hit;
+      }
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+function checkIsbn13(s) {
+  let sum = 0;
+  for (let i = 0; i < 13; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
+  return sum % 10 === 0;
+}
+const isKoreanIsbn = s => /^(97889|97911)/.test(String(s || ''));
+
+/* ───────── 아래에서 올라오는 창 ───────── */
+function openSheet(html) {
+  $('#sheet-root').innerHTML = `<div class="sheet-bg"><div class="sheet">${html}</div></div>`;
+  const bg = $('.sheet-bg');
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) closeSheet(); });
+  return $('.sheet');
+}
+function closeSheet() { $('#sheet-root').innerHTML = ''; }
+
+/* ───────── 책 추가 (집중듣기, 영어책, 한글책, 책읽맘) ───────── */
+function openBook(secName, opts) {
+  opts = opts || {};
+  const sec = SECTIONS.find(s => s.name === secName);
+  let cat = sec.cats[0];
+  if (sec.cats.length > 1) cat = opts.isbn ? (isKoreanIsbn(opts.isbn) ? 'ko_mom' : 'en_mom') : (opts.cat || 'ko_mom');
+  const sh = openSheet(`
+    <h3>${esc(secName)} 추가 <button data-close>×</button></h3>
+    ${sec.cats.length > 1 ? `<div class="seg"><button data-cat="ko_mom">한글책</button><button data-cat="en_mom">영어책</button></div>` : ''}
+    <label class="cam" for="photo-in-sheet">📷 사진 찍기 <small>(바코드 또는 표지)</small></label>
+    <input type="file" id="photo-in-sheet" accept="image/*" class="hidden">
+    <div class="row"><input id="q-title" placeholder="제목 두세 글자만 써도 찾아요" autocomplete="off"><button class="btn" id="go-title">조회</button></div>
+    <div id="sugg"></div>
+    <div class="row"><input id="q-isbn" inputmode="numeric" placeholder="ISBN 숫자 13자리" value="${esc(opts.isbn || '')}"><button class="btn" id="go-isbn">조회</button></div>
+    <div id="result"></div>`);
+  const multi = sec.cats.length > 1;
+  const setCat = c => { cat = c; sh.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.cat === c)); };
+  if (multi) setCat(cat);
+  // 책읽맘은 한글/영어 목록을 모두 찾고, 고른 책에 맞춰 한글책/영어책을 바꿉니다.
+  const langs = () => (multi ? [langOfCat(cat), langOfCat(cat) === 'ko' ? 'en' : 'ko'] : [langOfCat(cat)]);
+  sh.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { setCat(b.dataset.cat); $('#result').innerHTML = ''; drawSugg(); }));
+
+  const doLookup = async req => {
+    $('#sugg').innerHTML = '';
+    const r = await run('lookupBook', [Object.assign({ cat }, req)], '책 정보를 찾는 중…');
+    renderBookResult(sec, cat, r, req);
+  };
+  let suggList = [];
+  const drawSugg = (list, head) => {
+    if (!list) list = searchTitles($('#q-title').value, langs());
+    suggList = list;
+    $('#sugg').innerHTML = list.length
+      ? (head ? `<div class="warn">${esc(head)}</div>` : '') + `<div class="list-pick sugg">${list.map((e, i) =>
+          `<button data-i="${i}">${esc(e.st)} ${esc(e.t)}${e.au ? ` <small>· ${esc(e.au)}</small>` : ''}</button>`).join('')}</div>`
+      : '';
+  };
+  const pick = e => {
+    $('#q-title').value = e.t;
+    if (multi) setCat(e.lang === 'ko' ? 'ko_mom' : 'en_mom');
+    doLookup({ title: e.t });
+  };
+  $('#sugg').onclick = ev => {
+    const b = ev.target.closest('button[data-i]');
+    if (b) pick(suggList[Number(b.dataset.i)]);
+  };
+  const qt = sh.querySelector('#q-title');
+  qt.onfocus = () => ensureTitles();
+  qt.oninput = () => { $('#result').innerHTML = ''; drawSugg(); };
+  qt.onkeydown = ev => { if (ev.key === 'Enter') sh.querySelector('#go-title').click(); };
+  sh.querySelector('#go-isbn').onclick = () => {
+    const v = $('#q-isbn').value.replace(/\D/g, '');
+    if (!v) return toast('ISBN을 입력해 주세요.', true);
+    if (multi) setCat(isKoreanIsbn(v) ? 'ko_mom' : 'en_mom');
+    doLookup({ isbn: v });
+  };
+  sh.querySelector('#go-title').onclick = () => {
+    const v = $('#q-title').value.trim();
+    if (!v) return toast('제목을 입력해 주세요.', true);
+    if (v === '글자점검') { closeSheet(); return ocrSelfTest(); }
+    doLookup({ title: v });
+  };
+  sh.querySelector('#photo-in-sheet').onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    $('#result').innerHTML = '';
+    $('#sugg').innerHTML = '';
+    // 1) 바코드가 있으면 ISBN으로 조회
+    busy(true, '바코드를 찾는 중…');
+    let isbn = null;
+    try { isbn = await decodeIsbn(file); } catch (err) {}
+    if (isbn) {
+      busy(false);
+      $('#q-isbn').value = isbn;
+      if (multi) setCat(isKoreanIsbn(isbn) ? 'ko_mom' : 'en_mom');
+      return doLookup({ isbn });
+    }
+    // 2) 바코드가 없으면 표지 글자를 읽어 제목 목록에서 찾기
+    busy(true, '바코드가 없어서 표지 글자를 읽어요…');
+    let cover;
+    const ocrLangs = langs().indexOf('ko') >= 0 ? ['kor', 'eng'] : ['eng'];
+    try {
+      await ensureTitles();
+      // 책 제목이 통째로 보이면(점수 1.9 이상) 더 읽지 않고 멈춥니다
+      cover = await readCover(file, ocrLangs, t => matchCoverText(t, langs(), true).some(x => x.s >= 1.9));
+    } catch (err) {
+      busy(false);
+      return toast(((err && err.message) || '표지 글자를 읽지 못했어요.') + ' 제목을 직접 써 주세요.', true);
+    }
+    busy(false);
+    if (!sh.isConnected) return; // 그 사이에 창을 닫았으면 그만
+    const found = matchCoverText(cover.text, langs());
+    // 제목 칸: 찾은 책이 있으면 첫 후보 제목, 없으면 표지에서 가장 큰 글씨
+    if (found.length) $('#q-title').value = found[0].t;
+    else if (cover.best) $('#q-title').value = cover.best;
+    if (found.length) return drawSugg(found, '표지에서 읽은 글자와 비슷한 책이에요. 맞는 책을 눌러 주세요. 없으면 위 제목 칸을 고쳐 주세요.');
+    if (cover.best) {
+      toast('책장과 잠수네db에서 같은 책을 못 찾아서, 읽은 글자로 검색해 볼게요. 틀렸으면 제목을 고쳐 주세요.');
+      return doLookup({ title: cover.best });
+    }
+    toast('바코드도 표지 글자도 읽지 못했어요. 제목을 직접 써 주세요.', true);
+  };
+  sh.lookup = doLookup;
+  if (opts.isbn) doLookup({ isbn: opts.isbn });
+}
+
+function renderBookResult(sec, cat, r, req) {
+  const box = $('#result');
+  if (!box) return;
+  const f = r.fields;
+  const isEn = cat === 'en_self' || cat === 'en_mom' || cat === 'focus';
+  const timed = cat === 'focus';
+  const src = k => (f.sources && f.sources[k] ? `<span class="src">${esc(f.sources[k])}</span>` : '');
+  box.innerHTML = `
+    ${r.message ? `<div class="warn">${esc(r.message)}</div>` : ''}
+    ${(r.notes || []).map(n => `<div class="warn">${esc(n)}</div>`).join('')}
+    ${(r.candidates || []).map((c, i) => `<button class="cand" data-i="${i}">이 책인가요? ${esc(c.label)}</button>`).join('')}
+    <div class="fields">
+      <label>책제목</label><input id="f-title" value="${esc(f.title)}">
+      <label>작가(글) ${src('author')}</label><input id="f-author" value="${esc(f.author)}">
+      <div class="two">
+        <div><label>출판사 ${src('publisher')}</label><input id="f-publisher" value="${esc(f.publisher)}"></div>
+        <div><label>쪽수 ${src('pages')}</label><input id="f-pages" inputmode="numeric" value="${esc(f.pages)}"></div>
+      </div>
+      <div class="two">
+        <div><label>단계 (예: J1, JK2)</label><input id="f-stage" value="${esc(f.stage)}" placeholder="비어 있음"></div>
+        <div><label>횟수</label><input id="f-count" inputmode="numeric" value="${esc(f.count)}"></div>
+      </div>
+      <div class="two">
+        <div><label>우리집책장</label><input id="f-shelf" value="${esc(f.shelf)}" placeholder="있으면 O"></div>
+        ${isEn ? `<div><label>AR/SR</label><input id="f-arsr" value=""></div>` : '<div></div>'}
+      </div>
+      <label>ISBN</label><input id="f-isbn" inputmode="numeric" value="${esc(f.isbn)}">
+      ${timed ? '' : `<label>평가</label><div class="stars">${[1,2,3,4,5].map(n => `<button data-star="${n}">${n}점</button>`).join('')}</div>`}
+    </div>
+    ${timed ? timeRowHtml('sheet', '', '') : ''}
+    <div style="height:12px"></div>
+    <button class="btn primary wide" id="save-book">저장</button>`;
+  let rating = '';
+  box.querySelectorAll('[data-star]').forEach(b => (b.onclick = () => {
+    rating = rating === b.dataset.star ? '' : b.dataset.star;
+    box.querySelectorAll('[data-star]').forEach(x => x.classList.toggle('on', x.dataset.star === rating));
+  }));
+  if (timed) bindTimeRow(box.querySelector('.time-row'), () => {}); // 다시 조회해도 한 번만 연결되도록 줄에 직접 연결
+  box.querySelectorAll('.cand').forEach(b => (b.onclick = () => {
+    const c = r.candidates[Number(b.dataset.i)];
+    const sh = $('.sheet');
+    if (c.isbn) sh.lookup({ isbn: c.isbn });
+    else sh.lookup(Object.assign({}, req, { matchTitle: c.matchTitle }));
+  }));
+  const save = async force => {
+    const v = id => { const el = box.querySelector(id); return el ? el.value.trim() : ''; };
+    const fields = {
+      title: v('#f-title'), author: v('#f-author'), publisher: v('#f-publisher'), pages: v('#f-pages'),
+      stage: v('#f-stage'), count: v('#f-count'), shelf: v('#f-shelf'), arsr: v('#f-arsr'), isbn: v('#f-isbn').replace(/\D/g, ''),
+      rating: rating,
+    };
+    if (timed) { fields.h = box.querySelector('.th').value; fields.m = box.querySelector('.tm').value; }
+    if (!fields.title) return toast('책제목이 비어 있어요.', true);
+    const date = state.date;
+    const day = dayOf(date);
+    const has = day && (day.records[cat] || []).some(r => normT(r.title) === normT(fields.title));
+    const addMin = (Number(fields.h) || 0) * 60 + (Number(fields.m) || 0);
+    if (timed && has && !addMin) return toast('오늘 이미 기록된 책이에요. 더할 시간을 입력해 주세요.', true);
+    // 같은 날 같은 책: 서버에 묻기 전에 화면에서 먼저 확인합니다(집중듣기는 시간을 합칩니다)
+    if (!timed && has && !force && !confirm('이 날짜에 같은 책이 이미 기록되어 있어요. 한 번 더 읽은 것이 맞으면 확인을 눌러 주세요.')) return;
+    closeSheet();
+    addLocal(date, cat, {
+      cat, title: fields.title, stage: stageLabel(fields.stage), pages: Number(fields.pages) || '', rating: Number(rating) || '',
+      count: Number(fields.count) || '', h: Math.floor(addMin / 60), m: addMin % 60,
+    }, timed);
+    const send = f => queueSave('saveRecord', [{ cat, date, fields, force: f }], date).then(res => {
+      if (res.duplicate) { // 화면에 없던 같은 책이 시트에 있었을 때
+        if (confirm(res.message.replace('"그래도 저장"을 눌러', '확인을 눌러'))) return send(true);
+        lsClear('day:' + date);
+        if (date === state.date) loadDay();
+        return;
+      }
+      toast(res.message);
+    }, () => {});
+    send(!!(has || force));
+  };
+  box.querySelector('#save-book').onclick = () => save(false);
+}
+
+/* ───────── 흘려듣기 ───────── */
+async function openListen() {
+  if (!state.listenTitles) state.listenTitles = await run('getListenTitles', [], '흘려듣기 목록을 불러오는 중…');
+  const sh = openSheet(`
+    <h3>흘려듣기 추가 <button data-close>×</button></h3>
+    <div class="row"><input id="l-q" placeholder="제목 검색 (예: peppa)"></div>
+    <div class="list-pick" id="l-list"></div>
+    <div id="l-picked" class="warn hidden"></div>
+    ${timeRowHtml('sheet', '', '')}
+    <button class="btn primary wide" id="l-save">저장</button>`);
+  let picked = null;
+  const draw = () => {
+    const q = sh.querySelector('#l-q').value.trim().toLowerCase().replace(/\s/g, '');
+    const list = state.listenTitles.filter(x => !q || x.title.toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 60);
+    sh.querySelector('#l-list').innerHTML = list.map(x =>
+      `<button data-t="${esc(x.title)}" class="${picked && picked.title === x.title ? 'on' : ''}">${esc(x.stage)} ${esc(x.title)}</button>`).join('')
+      || '<div style="padding:12px;color:#888">목록에 없는 제목이에요. 흘려듣기는 잠수네db 목록에 있는 제목만 넣을 수 있어요.</div>';
+  };
+  draw();
+  sh.querySelector('#l-q').oninput = draw;
+  sh.querySelector('#l-list').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    picked = state.listenTitles.find(x => x.title === b.dataset.t);
+    const p = sh.querySelector('#l-picked');
+    p.classList.remove('hidden');
+    p.textContent = '선택: ' + picked.stage + ' ' + picked.title;
+    draw();
+  };
+  bindTimeRow(sh, () => {});
+  sh.querySelector('#l-save').onclick = async () => {
+    if (!picked) return toast('목록에서 제목을 골라 주세요.', true);
+    const h = sh.querySelector('.th').value, m = sh.querySelector('.tm').value;
+    if (!(Number(h) || Number(m))) return toast('시간을 입력해 주세요.', true);
+    const date = state.date, t = (Number(h) || 0) * 60 + (Number(m) || 0);
+    closeSheet();
+    addLocal(date, 'listen', { cat: 'listen', title: picked.title, stage: picked.stage, h: Math.floor(t / 60), m: t % 60 }, true);
+    queueSave('saveRecord', [{ cat: 'listen', date, fields: { title: picked.title, h, m } }], date)
+      .then(res => toast(res.message), () => {});
+  };
+}
+
+/* 이미 있는 흘려듣기/집중듣기에 시간 더하기 */
+function openAddTime(cat, title) {
+  const sh = openSheet(`
+    <h3>시간 더하기 <button data-close>×</button></h3>
+    <div class="warn">${esc(title)}</div>
+    ${timeRowHtml('sheet', '', '')}
+    <button class="btn primary wide" id="t-save">더하기</button>`);
+  bindTimeRow(sh, () => {});
+  sh.querySelector('#t-save').onclick = async () => {
+    const h = sh.querySelector('.th').value, m = sh.querySelector('.tm').value;
+    if (!(Number(h) || Number(m))) return toast('더할 시간을 입력해 주세요.', true);
+    const date = state.date, t = (Number(h) || 0) * 60 + (Number(m) || 0);
+    closeSheet();
+    addLocal(date, cat, { cat, title, h: Math.floor(t / 60), m: t % 60 }, true);
+    queueSave('saveRecord', [{ cat, date, fields: { title, h, m } }], date)
+      .then(res => toast(res.message), () => {});
+  };
+}
+
+/* 기록 삭제: 확인을 받은 뒤 데이터입력(daily)의 그 줄을 지웁니다 */
+const CAT_TAB = { listen: '영어흘려듣기(셀프)', focus: '영어집중듣기(셀프)', en_self: '영어독서기록(셀프)', ko_self: '한글독서기록(셀프)', ko_mom: '한글책(책읽맘)', en_mom: '영어책(책읽맘)' };
+function openDelete(cat, title, row) {
+  const sh = openSheet(`
+    <h3>기록 삭제 <button data-close>×</button></h3>
+    <div class="warn">${esc(title)}</div>
+    <p style="font-size:15px;line-height:1.5">${esc(state.date)} 기록을 <b>${esc(CAT_TAB[cat] || '')}</b> 탭에서 지울까요?<br>
+      <span style="color:#888;font-size:13px">시트에서 이 한 줄만 지워져요. 잘못 지웠으면 시트의 "버전 기록"에서 되살릴 수 있어요.</span></p>
+    <button class="btn primary wide" id="d-ok" style="background:var(--red)">삭제</button>
+    <button class="btn wide" data-close style="margin-top:8px">취소</button>`);
+  sh.querySelector('#d-ok').onclick = async () => {
+    const date = state.date;
+    closeSheet();
+    editLocal(date, d => { d.records[cat] = (d.records[cat] || []).filter(r => r.row !== row); });
+    queueSave('deleteRecord', [{ cat, date, title, row }], date).then(res => {
+      lsClear('progress:'); // 달성률은 다시 계산합니다
+      toast(res.message);
+    }, () => {});
+  };
+}
+
+/* 수학, 기타 내용 */
+function openText(secName) {
+  const lines = (state.day.texts[secName] || []).join('\n');
+  const sh = openSheet(`
+    <h3>${esc(secName)} 내용 <button data-close>×</button></h3>
+    <textarea id="x-text" placeholder="한 줄에 하나씩 (예: 키즈팩토 2페이지)">${esc(lines)}</textarea>
+    <div style="height:12px"></div>
+    <button class="btn primary wide" id="x-save">저장</button>`);
+  sh.querySelector('#x-save').onclick = async () => {
+    const list = sh.querySelector('#x-text').value.split('\n');
+    const date = state.date;
+    closeSheet();
+    editLocal(date, d => { d.texts = d.texts || {}; d.texts[secName] = list.map(s => s.trim()).filter(Boolean); });
+    queueSave('saveSectionTexts', [date, secName, list], date)
+      .then(() => toast(secName + ' 내용을 저장했어요.'), () => {});
+  };
+}
+
+/* ───────── 달성률 ───────── */
+function fmtAmount(unit, v) { return unit === '쪽' ? v.toLocaleString() + '쪽' : fmtMin(Math.round(v)); }
+function goalAmount(unit, g) { return unit === '쪽' ? g : g * 60; } // 듣기 목표는 시간 단위
+
+async function loadProgress() {
+  const now = new Date();
+  const year = now.getFullYear() - (now.getMonth() < 2 ? 1 : 0); // 1, 2월은 전년도 3월에 시작한 해
+  const key = 'progress:' + year;
+  const cached = lsGet(key);
+  if (cached) { state.monthly = cached.monthly; renderProgress(cached.progress); }
+  else busy(true, '집계하는 중…');
+  syncing(1);
+  try {
+    const r = await call('getProgressAll', year);
+    lsSet(key, r);
+    if (!same(r, cached)) { state.monthly = r.monthly; renderProgress(r.progress); }
+  } catch (e) { toast((e && e.message) || String(e), true); }
+  finally { busy(false); syncing(-1); }
+}
+
+/* 월별 단계별 표(3월 ~ 다음해 2월): 책은 쪽, 듣기는 시:분. mode 'month' = 이번달(그 달 양), 'cum' = 연누계(3월부터) */
+const fmtCell = (unit, v) => unit === '쪽' ? v.toLocaleString() : Math.floor(v / 60) + ':' + pad(Math.round(v % 60));
+function monthlyHtml(mo) {
+  const mode = state.monthlyMode;
+  const cards = mo.items.map(it => {
+    if (!it.stages.length) return `<div class="card"><h3>${esc(it.label)}</h3><div style="color:#888">${mo.year}년 3월 ~ ${mo.year + 1}년 2월 기록이 없어요.</div></div>`;
+    const acc = it.stages.map(() => 0);
+    const rows = it.months.map(r => {
+      r.values.forEach((v, i) => (acc[i] += v));
+      const vals = mode === 'cum' ? acc.slice() : r.values;
+      const sum = vals.reduce((a, b) => a + b, 0);
+      return `<tr><td>${r.month === 1 ? r.year + '.' : ''}${r.month}월</td>${vals.map(v => `<td class="${v ? '' : 'zero'}">${v ? fmtCell(it.unit, v) : '-'}</td>`).join('')}<td class="${sum ? '' : 'zero'}"><b>${sum ? fmtCell(it.unit, sum) : '-'}</b></td></tr>`;
+    }).join('');
+    const total = acc.reduce((a, b) => a + b, 0);
+    const totalRow = mode === 'month'
+      ? `<tr class="total"><td>합계</td>${acc.map(v => `<td>${v ? fmtCell(it.unit, v) : '-'}</td>`).join('')}<td>${fmtCell(it.unit, total)}</td></tr>` : '';
+    const ns = it.noStage ? `<div class="warn">"단계 없음" 열은 단계가 비어 있는 기록 ${it.noStage}건이에요.</div>` : '';
+    return `<div class="card"><h3>${esc(it.label)} <small style="font-weight:400;color:#888">(${it.unit === '쪽' ? '쪽' : '시간:분'})</small></h3>
+      <div class="tbl-wrap"><table class="mon"><thead><tr><th>월</th>${it.stages.map(s => `<th>${s === '단계 없음' ? '단계 없음' : '[' + esc(s) + ']'}</th>`).join('')}<th>계</th></tr></thead>
+      <tbody>${rows}${totalRow}</tbody></table></div>${ns}</div>`;
+  }).join('');
+  return `<h2 style="font-size:19px;margin:22px 2px 10px">${mo.year}년 월별 단계별 <small style="font-weight:400;color:#888">(${mo.year}년 3월 ~ ${mo.year + 1}년 2월)</small></h2>
+    <div class="seg small"><button data-mm="month" class="${mode === 'month' ? 'on' : ''}">이번달</button><button data-mm="cum" class="${mode === 'cum' ? 'on' : ''}">연누계</button></div>${cards}`;
+}
+
+function renderProgress(p) {
+  state.progress = p;
+  $('#view-progress').innerHTML = `<h2 style="font-size:19px;margin:6px 2px 10px">단계별 누적과 목표</h2>` + p.items.map(it => {
+    const rows = it.stages.map(s => {
+      const g = goalAmount(it.unit, s.goal);
+      const pct = g ? Math.min(100, Math.round((s.done / g) * 100)) : 0;
+      return `<div class="prog-line"><b>[${esc(s.stage)}]</b><span>${fmtAmount(it.unit, s.done)} / ${s.goal ? esc(s.goal) + (it.unit === '쪽' ? '쪽' : '시간') : '목표 없음'}${s.goal ? ' · ' + pct + '%' : ''}</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div>`;
+    }).join('') || '<div style="color:#888">아직 기록이나 목표가 없어요.</div>';
+    const ns = it.noStage.rows ? `<div class="warn">단계가 비어 있는 기록 ${it.noStage.rows}건(${fmtAmount(it.unit, it.noStage.amount)})은 단계별 집계에서 빠졌어요. 시트에서 단계를 채워 주세요.</div>` : '';
+    // 전체 단계 누적(단계 없는 기록 포함)
+    const all = it.stages.reduce((a, s) => a + s.done, 0) + it.noStage.amount;
+    const tg = goalAmount(it.unit, it.totalGoal || 0);
+    const tpct = tg ? Math.min(100, Math.round((all / tg) * 100)) : 0;
+    const total = `<div class="prog-total"><b>전체 누적</b><span>${fmtAmount(it.unit, all)}${it.totalGoal ? ' / ' + esc(it.totalGoal) + (it.unit === '쪽' ? '쪽' : '시간') + ' · ' + tpct + '%' : ''}</span></div>` +
+      (it.totalGoal ? `<div class="bar total"><i style="width:${tpct}%"></i></div>` : '');
+    return `<div class="card"><h3>${esc(it.label)}</h3>${rows}${total}${ns}</div>`;
+  }).join('') +
+    `<div style="font-size:12px;color:#999;margin:0 4px 10px">잠수네db 기록(책은 쪽수 × 횟수, 듣기는 시간)을 포함한 누적이에요.</div>` +
+    (state.monthly ? `<div id="monthly">${monthlyHtml(state.monthly)}</div>` : '');
+  const mon = $('#monthly');
+  if (mon) mon.onclick = e => {
+    const b = e.target.closest('[data-mm]');
+    if (!b) return;
+    state.monthlyMode = b.dataset.mm;
+    mon.innerHTML = monthlyHtml(state.monthly);
+  };
+}
+
+/* ───────── 목표 ───────── */
+const TOTAL_STAGE = '전체'; // 총 목표(모든 단계 합계)
+const GOAL_ITEMS = [
+  { key: 'ko_self', label: '한글책', unit: '쪽' },
+  { key: 'en_self', label: '영어책', unit: '쪽' },
+  { key: 'listen', label: '흘려듣기', unit: '시간' },
+  { key: 'focus', label: '집중듣기', unit: '시간' },
+];
+async function loadGoals() {
+  const goals = await run('getGoals', [], '목표를 불러오는 중…');
+  renderGoals(goals);
+}
+function renderGoals(goals) {
+  const v = $('#view-goals');
+  v.innerHTML = GOAL_ITEMS.map(it => {
+    const tot = goals.find(g => g.key === it.key && g.stage === TOTAL_STAGE);
+    return `
+    <div class="card" data-key="${it.key}"><h3>${it.label}</h3>
+      <div class="goal-total"><b>총 목표</b><input class="tv" inputmode="decimal" placeholder="전체 단계 합계" value="${esc(tot ? tot.goal : '')}"><span>${it.unit}</span></div>
+      <div style="font-size:13px;color:#888;margin:10px 0 4px">단계별 목표 (${it.unit})</div>
+      <div class="rows">${goals.filter(g => g.key === it.key && g.stage !== TOTAL_STAGE).map(g => goalRow(g.stage, g.goal, it.unit)).join('')}</div>
+      <button class="btn add">+ 단계 추가</button></div>`;
+  }).join('') +
+    `<button class="btn primary wide" id="g-save">목표 저장</button>
+     <p style="color:#888;font-size:13px">목표는 데이터입력(daily) 파일의 "목표" 탭에 저장돼요.</p>` +
+    (window.PHONE_APP ? `<p style="color:#888;font-size:13px">${esc(window.PHONE_APP.info())}</p>` :
+      `<button class="btn wide" id="phone-link" style="margin-top:18px">📱 휴대폰 앱 연결 (빠른 앱)</button>`);
+  const pl = $('#phone-link');
+  if (pl) pl.onclick = async () => {
+    const r = await run('getPhoneLink', [], '연결 링크를 만드는 중…');
+    if (!r.ready) return toast(r.message, true);
+    // 연결 링크를 새 창으로 엽니다. 열린 화면에서 "홈 화면에 추가"를 하면 됩니다.
+    const a = document.createElement('a');
+    a.href = r.link; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  v.querySelectorAll('.card').forEach(c => {
+    const it = GOAL_ITEMS.find(x => x.key === c.dataset.key);
+    c.querySelector('.add').onclick = () => c.querySelector('.rows').insertAdjacentHTML('beforeend', goalRow('', '', it.unit));
+  });
+  v.onclick = e => { if (e.target.dataset.del !== undefined) e.target.closest('.goal-row').remove(); };
+  $('#g-save').onclick = async () => {
+    const list = [];
+    v.querySelectorAll('.card').forEach(c => {
+      const tv = c.querySelector('.tv').value.trim();
+      if (tv) list.push({ key: c.dataset.key, stage: TOTAL_STAGE, goal: tv });
+      c.querySelectorAll('.goal-row').forEach(r => {
+        const stage = r.querySelector('.st').value.trim(), goal = r.querySelector('.gv').value.trim();
+        if (stage && goal) list.push({ key: c.dataset.key, stage, goal });
+      });
+    });
+    await run('saveGoals', [list], '저장하는 중…');
+    lsClear('progress:'); // 달성률 저장본은 새 목표로 다시 받습니다
+    toast('목표를 저장했어요.');
+    loadGoals();
+  };
+}
+function goalRow(stage, goal, unit) {
+  return `<div class="goal-row"><input class="st" placeholder="J1" value="${esc(stage)}">
+    <input class="gv" inputmode="decimal" placeholder="목표" value="${esc(goal)}"><span>${unit}</span>
+    <button class="btn" data-del>삭제</button></div>`;
+}
+
+/* ───────── 화면 전환 ───────── */
+document.querySelectorAll('nav button').forEach(b => (b.onclick = () => {
+  const view = b.dataset.view;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['day', 'progress', 'goals'].forEach(n => $('#view-' + n).classList.toggle('hidden', n !== view));
+  $('#hdr-plain').classList.toggle('hidden', view === 'day');
+  $('#plain-title').textContent = view === 'progress' ? '달성률' : '목표';
+  if (view === 'progress') loadProgress();
+  if (view === 'goals') loadGoals();
+  if (view === 'day') loadDay();
+  window.scrollTo(0, 0);
+}));
+
+setDate(state.date);
+// 흘려듣기 목록은 휴대폰에 저장해 두고, 앱을 열 때 뒤에서 한 번 새로 받아 둡니다(🔍를 누르면 바로 열리게)
+state.listenTitles = lsGet('listen');
+setTimeout(() => call('getListenTitles').then(l => { state.listenTitles = l; lsSet('listen', l); }, () => {}), 1500);
+state.bookTitles = lsGet('titles');
+setTimeout(() => call('getBookTitles').then(d => { setBookTitles(d); lsSet('titles', d); }, () => {}), 2500);
+
+/* ───────── 글자 인식 점검 (주소 끝에 ?ocrtest=1) ───────── */
+async function ocrSelfTest() {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;max-height:70vh;overflow:auto;background:#fff;color:#000;font-size:12px;padding:8px;margin:0;border-bottom:2px solid #c00;white-space:pre-wrap';
+  document.body.appendChild(box);
+  const x = document.createElement('button');
+  x.textContent = '점검 닫기';
+  x.style.cssText = 'float:right;font-size:13px;padding:4px 8px';
+  x.onclick = () => box.remove();
+  box.appendChild(x);
+  const out = document.createElement('span');
+  box.appendChild(out);
+  const t0 = Date.now();
+  const log = s => { out.textContent +='[' + ((Date.now() - t0) / 1000).toFixed(1) + 's] ' + s + '\n'; };
+  log('글자 인식 점검 시작. ' + navigator.userAgent);
+  log('Worker ' + (typeof Worker) + ', WebAssembly ' + (typeof WebAssembly) + ', indexedDB ' + (typeof indexedDB));
+  const canvas = document.createElement('canvas');
+  canvas.width = 900; canvas.height = 600;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 600);
+  g.fillStyle = '#000'; g.font = 'bold 150px sans-serif'; g.fillText('구름빵', 170, 260);
+  g.font = 'bold 110px sans-serif'; g.fillText('Rosie\'s Walk', 80, 480);
+  const lastStatus = {};
+  ocrProgress = m => {
+    const k = m.status + ' ' + Math.round((m.progress || 0) * 10);
+    if (!lastStatus[k]) { lastStatus[k] = 1; log('진행: ' + m.status + ' ' + Math.round((m.progress || 0) * 100) + '%'); }
+  };
+  try {
+    await loadOcr();
+    log('스크립트 불러옴 (Tesseract ' + (window.Tesseract && Tesseract.version || '?') + ')');
+    const wp = ocrWorker(['kor', 'eng']);
+    const w = await Promise.race([wp, new Promise((_, rej) => setTimeout(() => rej(new Error('90초 안에 준비되지 않음')), 90000))]);
+    log('인식기 준비됨');
+    const r = await w.recognize(canvas);
+    log('결과: ' + JSON.stringify((r.data && r.data.text) || ''));
+  } catch (e) {
+    log('오류: ' + (e && (e.message || e)) + (e && e.stack ? '\n' + e.stack : ''));
+  }
+  log('끝');
+}
+try {
+  google.script.url.getLocation(loc => { if (loc.parameter && loc.parameter.ocrtest) ocrSelfTest(); });
+} catch (e) {}
+// 휴대폰 앱: 뒤에서 시트와 맞춘 뒤 내용이 바뀌었으면 화면을 다시 그립니다(Apps Script 앱에서는 일어나지 않음)
+window.addEventListener('rlog:changed', () => {
+  if (pendingTotal()) return;
+  const view = (document.querySelector('nav button.on') || {}).dataset || {};
+  state.month = null;
+  lsClear('month:');
+  lsClear('day:');
+  loadMonth();
+  if (!view.view || view.view === 'day') loadDay();
+  if (view.view === 'progress') { lsClear('progress:'); loadProgress(); }
+});
+</script>
+</body>
+</html>
